@@ -19,6 +19,7 @@ export const flashcardRatingEnum = pgEnum("flashcard_rating", [
 ]);
 
 export interface FlashcardCitation {
+  documentId?: string;
   documentTitle: string;
   pageNumber: number;
   excerpt: string;

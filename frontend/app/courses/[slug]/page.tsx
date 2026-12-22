@@ -3,6 +3,7 @@ import { getServerSession } from "@/lib/get-session";
 import { getCourseByIdOrSlug } from "@/data/courses";
 import { getDocumentsForCourse } from "@/data/documents";
 import { getThreadsForCourse } from "@/data/chat";
+import { getFlashcardDecksForCourse } from "@/data/flashcards";
 import { WorkspaceView } from "@/components/courses/workspace/workspace-view";
 import { WorkspaceTitleSync } from "@/components/courses/workspace-context";
 import type { Metadata } from "next";
@@ -50,9 +51,10 @@ export default async function CourseWorkspacePage({
     notFound();
   }
 
-  const [documents, initialThreads] = await Promise.all([
+  const [documents, initialThreads, initialDecks] = await Promise.all([
     getDocumentsForCourse(course.id, session.user.id),
     getThreadsForCourse(course.id, session.user.id),
+    getFlashcardDecksForCourse(course.id, session.user.id),
   ]);
 
   return (
@@ -62,6 +64,7 @@ export default async function CourseWorkspacePage({
         course={course}
         documents={documents}
         initialThreads={initialThreads}
+        initialDecks={initialDecks}
       />
     </>
   );
