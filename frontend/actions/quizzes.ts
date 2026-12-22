@@ -7,11 +7,9 @@ import { db } from "@/db";
 import { courses, documents, quizzes, quizQuestions, quizAttempts } from "@/db/schema";
 import { getServerSession } from "@/lib/get-session";
 import { fetchBackend } from "@/lib/backend";
-import { countDailyQuizGenerations } from "@/data/quizzes";
+import { entitlementService } from "@/lib/entitlements";
 import type { ActionResult } from "@/types/action-result";
 import type { QuizAttemptItem } from "@/types/quiz";
-
-const MAX_DAILY_QUIZ_GENERATIONS = 5;
 
 const generateQuizSchema = z.object({
   courseId: z.string().uuid("Invalid course ID"),
@@ -102,11 +100,11 @@ export async function generateQuizAction(
     }
   }
 
-  const dailyCount = await countDailyQuizGenerations(session.user.id);
-  if (dailyCount >= MAX_DAILY_QUIZ_GENERATIONS) {
+  const quota = await entitlementService.canGenerateQuiz(session.user.id);
+  if (!quota.allowed) {
     return {
       success: false,
-      error: `You've reached your daily quiz generation limit (${MAX_DAILY_QUIZ_GENERATIONS}/day). Please try again tomorrow.`,
+      error: quota.reason || "Daily quiz generation limit reached.",
     };
   }
 

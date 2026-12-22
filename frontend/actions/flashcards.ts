@@ -7,14 +7,10 @@ import { db } from "@/db";
 import { courses, documents, flashcardDecks, flashcards } from "@/db/schema";
 import { getServerSession } from "@/lib/get-session";
 import { fetchBackend } from "@/lib/backend";
-import {
-  countDailyFlashcardGenerations,
-  getFlashcardDeckWithCards,
-} from "@/data/flashcards";
+import { entitlementService } from "@/lib/entitlements";
+import { getFlashcardDeckWithCards } from "@/data/flashcards";
 import type { ActionResult } from "@/types/action-result";
 import type { FlashcardDeckDetail, FlashcardRating } from "@/types/flashcard";
-
-const MAX_DAILY_DECK_GENERATIONS = 5;
 
 const generateDeckSchema = z.object({
   courseId: z.string().uuid("Invalid course ID"),
@@ -109,12 +105,12 @@ export async function generateFlashcardDeckAction(
     }
   }
 
-  // Enforce v1 daily quota (5 decks / 24h)
-  const dailyCount = await countDailyFlashcardGenerations(session.user.id);
-  if (dailyCount >= MAX_DAILY_DECK_GENERATIONS) {
+  // Enforce centralized daily flashcard quota
+  const quota = await entitlementService.canGenerateFlashcards(session.user.id);
+  if (!quota.allowed) {
     return {
       success: false,
-      error: `You've reached your daily flashcard generation limit (${MAX_DAILY_DECK_GENERATIONS}/day). Please try again tomorrow.`,
+      error: quota.reason || "Daily flashcard generation limit reached.",
     };
   }
 

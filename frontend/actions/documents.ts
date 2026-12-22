@@ -7,6 +7,7 @@ import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { slugify } from "@/lib/slug";
 import { generatePresignedUploadUrl, deleteR2Object } from "@/lib/r2";
+import { entitlementService } from "@/lib/entitlements";
 import type { ActionResult } from "@/types/action-result";
 import type { DocumentItem, DocumentStatus } from "@/types/document";
 
@@ -65,7 +66,19 @@ export async function createDocumentUploadSessionAction(
     };
   }
 
-  // 2. Validate file parameters
+  // 2. Enforce Centralized Document Upload Quotas (10/course, 25 total on Free)
+  const quota = await entitlementService.canUploadDocument(
+    session.user.id,
+    input.courseId
+  );
+  if (!quota.allowed) {
+    return {
+      success: false,
+      error: quota.reason || "Document upload limit reached.",
+    };
+  }
+
+  // 3. Validate file parameters
   if (input.fileSizeBytes <= 0 || input.fileSizeBytes > MAX_FILE_SIZE_BYTES) {
     return {
       success: false,
