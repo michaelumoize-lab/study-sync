@@ -12,6 +12,7 @@ import { courses } from "./courses";
 import { documents } from "./documents";
 
 export interface QuizCitation {
+  documentId?: string;
   documentTitle: string;
   pageNumber: number;
   excerpt: string;
