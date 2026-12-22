@@ -11,7 +11,12 @@ import type { ActionResult } from "@/types/action-result";
 import type { DocumentItem, DocumentStatus } from "@/types/document";
 
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
-const FASTAPI_URL = process.env.FASTAPI_URL || "http://localhost:8000";
+const rawBackendUrl =
+  process.env.FASTAPI_URL ||
+  process.env.BACKEND_URL ||
+  process.env.INTERNAL_BACKEND_URL ||
+  "http://localhost:8000";
+const FASTAPI_URL = rawBackendUrl.replace(/\/+$/, "");
 const INTERNAL_API_SECRET = process.env.INTERNAL_API_SECRET || "";
 
 interface CreateUploadSessionInput {

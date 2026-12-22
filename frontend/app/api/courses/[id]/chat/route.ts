@@ -9,7 +9,12 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-const FASTAPI_URL = process.env.FASTAPI_URL || "http://localhost:8000";
+const rawBackendUrl =
+  process.env.FASTAPI_URL ||
+  process.env.BACKEND_URL ||
+  process.env.INTERNAL_BACKEND_URL ||
+  "http://localhost:8000";
+const FASTAPI_URL = rawBackendUrl.replace(/\/+$/, "");
 const INTERNAL_API_SECRET = process.env.INTERNAL_API_SECRET || "studysync-internal-secret-2026";
 const MAX_HOURLY_MESSAGES = 30;
 

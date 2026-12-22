@@ -10,11 +10,14 @@
  */
 
 function getBackendBaseUrl(): string {
-  const configuredUrl = process.env.BACKEND_URL || process.env.INTERNAL_BACKEND_URL;
+  const configuredUrl =
+    process.env.BACKEND_URL ||
+    process.env.FASTAPI_URL ||
+    process.env.INTERNAL_BACKEND_URL;
   if (!configuredUrl) {
     if (process.env.NODE_ENV === "production") {
       throw new Error(
-        "BACKEND_URL or INTERNAL_BACKEND_URL must be configured in production."
+        "BACKEND_URL or FASTAPI_URL must be configured in production."
       );
     }
     return "http://localhost:8000/";
