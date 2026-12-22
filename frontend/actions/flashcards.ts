@@ -8,6 +8,7 @@ import { courses, documents, flashcardDecks, flashcards } from "@/db/schema";
 import { getServerSession } from "@/lib/get-session";
 import { fetchBackend } from "@/lib/backend";
 import { entitlementService } from "@/lib/entitlements";
+import { trackServerEvent } from "@/lib/telemetry";
 import { getFlashcardDeckWithCards } from "@/data/flashcards";
 import type { ActionResult } from "@/types/action-result";
 import type { FlashcardDeckDetail, FlashcardRating } from "@/types/flashcard";
@@ -143,6 +144,11 @@ export async function generateFlashcardDeckAction(
 
     revalidatePath(`/courses/${courseSlug}`);
     revalidatePath(`/dashboard`);
+    void trackServerEvent(session.user.id, "flashcard_deck_created", {
+      courseId,
+      deckId: data.deckId,
+      cardCount: data.cardCount,
+    });
 
     return {
       success: true,
@@ -212,6 +218,10 @@ export async function rateFlashcardAction(input: {
 
   revalidatePath(`/courses/${courseSlug}`);
   revalidatePath(`/courses/${courseSlug}/flashcards/${card.deck.id}`);
+  void trackServerEvent(session.user.id, "flashcard_reviewed", {
+    deckId: card.deck.id,
+    rating,
+  });
 
   return { success: true, data: { cardId, rating } };
 }

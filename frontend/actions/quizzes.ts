@@ -8,6 +8,7 @@ import { courses, documents, quizzes, quizQuestions, quizAttempts } from "@/db/s
 import { getServerSession } from "@/lib/get-session";
 import { fetchBackend } from "@/lib/backend";
 import { entitlementService } from "@/lib/entitlements";
+import { trackServerEvent } from "@/lib/telemetry";
 import type { ActionResult } from "@/types/action-result";
 import type { QuizAttemptItem } from "@/types/quiz";
 
@@ -213,6 +214,11 @@ export async function submitQuizAttemptAction(input: {
 
   revalidatePath(`/courses/${courseSlug}`);
   revalidatePath(`/courses/${courseSlug}/quizzes/${quizId}`);
+  void trackServerEvent(session.user.id, "quiz_completed", {
+    quizId,
+    scorePercent: inserted.scorePercent,
+    questionCount: questions.length,
+  });
 
   return {
     success: true,

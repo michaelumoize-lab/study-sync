@@ -7,6 +7,7 @@ import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getUniqueCourseSlug } from "@/lib/slug";
 import { entitlementService } from "@/lib/entitlements";
+import { trackServerEvent } from "@/lib/telemetry";
 import {
   createCourseSchema,
   updateCourseSchema,
@@ -114,9 +115,12 @@ export async function createCourse(
       };
     }
 
-    // 5. Cache Revalidation
+    // 5. Cache Revalidation & Analytics
     revalidatePath("/dashboard");
     revalidatePath("/courses");
+    void trackServerEvent(session.user.id, "course_created", {
+      courseId: inserted.id,
+    });
 
     return {
       success: true,

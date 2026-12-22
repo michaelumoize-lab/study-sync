@@ -2,8 +2,10 @@ from fastapi import FastAPI, Depends, HTTPException, Security
 from fastapi.security.api_key import APIKeyHeader
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
+from app.services.telemetry import init_telemetry
 
 settings = get_settings()
+init_telemetry(settings.SENTRY_DSN, settings.ENVIRONMENT)
 
 app = FastAPI(
     title="StudySync AI & Ingestion Service",
