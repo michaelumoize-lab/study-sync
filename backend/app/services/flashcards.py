@@ -7,6 +7,7 @@ from app.config import get_settings
 from app.services.db import get_db_connection
 from app.services.embeddings import embed_single_text, get_genai_client
 from app.services.retrieval import search_course_chunks
+from app.services.retry import execute_with_retry
 
 settings = get_settings()
 
@@ -128,8 +129,8 @@ def _call_gemini_structured_flashcards(
     last_error: Optional[Exception] = None
 
     for model_name in models_to_try:
-        for attempt in range(2):
-            try:
+        try:
+            def _invoke() -> GeneratedDeckSchema:
                 response = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
@@ -147,15 +148,13 @@ def _call_gemini_structured_flashcards(
                 parsed = GeneratedDeckSchema.model_validate_json(raw_text)
                 if not parsed.cards:
                     raise ValueError("Gemini returned zero flashcards")
+                return parsed
 
-                return parsed, model_name
-            except Exception as err:
-                last_error = err
-                print(
-                    f"[Flashcards] Model {model_name} attempt {attempt + 1} failed: {err}"
-                )
-                if attempt == 0:
-                    time.sleep(0.8)
+            parsed = execute_with_retry(_invoke, max_attempts=3)
+            return parsed, model_name
+        except Exception as err:
+            last_error = err
+            print(f"[Flashcards] Model {model_name} failed after retries: {err}")
 
     raise RuntimeError(f"Failed to generate flashcards: {last_error}")
 

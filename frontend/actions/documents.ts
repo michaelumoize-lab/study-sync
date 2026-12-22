@@ -316,3 +316,78 @@ export async function cancelDocumentUploadSessionAction(
   }
 }
 
+/**
+ * Server Action: Retry ingestion for a FAILED document using the existing R2 object.
+ */
+export async function retryDocumentIngestionAction(
+  documentId: string,
+  courseSlug: string
+): Promise<ActionResult<void>> {
+  const session = await getServerSession();
+  if (!session?.user?.id) {
+    return { success: false, error: "Unauthorized" };
+  }
+
+  const doc = await db.query.documents.findFirst({
+    where: and(
+      eq(documents.id, documentId),
+      eq(documents.userId, session.user.id)
+    ),
+    columns: { id: true, status: true, r2Key: true },
+  });
+
+  if (!doc) {
+    return { success: false, error: "Document not found." };
+  }
+
+  if (!doc.r2Key) {
+    return {
+      success: false,
+      error: "Original file is no longer available. Please re-upload the PDF.",
+    };
+  }
+
+  await db
+    .update(documents)
+    .set({
+      status: "PROCESSING",
+      processingStartedAt: new Date(),
+      errorMessage: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(documents.id, documentId));
+
+  try {
+    const res = await fetch(`${FASTAPI_URL}/internal/documents/${documentId}/ingest`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(INTERNAL_API_SECRET
+          ? { "X-Internal-Secret": INTERNAL_API_SECRET }
+          : {}),
+      },
+    });
+
+    if (!res.ok) {
+      throw new Error(`Ingestion service returned ${res.status}`);
+    }
+  } catch (err) {
+    console.error("[retryDocumentIngestionAction] Trigger error:", err);
+    await db
+      .update(documents)
+      .set({
+        status: "FAILED",
+        errorMessage: "Could not reach ingestion service. Please try again shortly.",
+        updatedAt: new Date(),
+      })
+      .where(eq(documents.id, documentId));
+    return {
+      success: false,
+      error: "Could not start ingestion retry. Please try again shortly.",
+    };
+  }
+
+  revalidatePath(`/courses/${courseSlug}`);
+  return { success: true, data: undefined };
+}
+
