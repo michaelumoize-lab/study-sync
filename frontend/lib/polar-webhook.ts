@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { UserPlan } from "./quota-rules.ts";
+import type { UserPlan } from "./quota-rules";
 
 export interface PolarWebhookEvent {
   type?: string;

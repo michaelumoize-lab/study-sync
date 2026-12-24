@@ -83,11 +83,9 @@ export function evaluateCounterWindow(params: {
   now?: Date;
 }): CounterWindowEvaluation {
   const now = params.now ?? new Date();
-  const isExpired =
-    !params.existingWindowResetAt ||
-    now.getTime() >= params.existingWindowResetAt.getTime();
+  const existingResetAt = params.existingWindowResetAt;
 
-  if (isExpired) {
+  if (!existingResetAt || now.getTime() >= existingResetAt.getTime()) {
     const nextReset = new Date(now.getTime() + params.windowMs);
     return {
       allowed: true,
@@ -100,12 +98,12 @@ export function evaluateCounterWindow(params: {
   if (params.existingCount >= params.limit) {
     const retryAfterSeconds = Math.max(
       1,
-      Math.ceil((params.existingWindowResetAt.getTime() - now.getTime()) / 1000)
+      Math.ceil((existingResetAt.getTime() - now.getTime()) / 1000)
     );
     return {
       allowed: false,
       nextCount: params.existingCount,
-      nextWindowResetAt: params.existingWindowResetAt,
+      nextWindowResetAt: existingResetAt,
       remaining: 0,
       retryAfterSeconds,
     };
@@ -115,7 +113,7 @@ export function evaluateCounterWindow(params: {
   return {
     allowed: true,
     nextCount,
-    nextWindowResetAt: params.existingWindowResetAt,
+    nextWindowResetAt: existingResetAt,
     remaining: Math.max(0, params.limit - nextCount),
   };
 }
