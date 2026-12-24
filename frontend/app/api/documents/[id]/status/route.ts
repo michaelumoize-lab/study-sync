@@ -29,6 +29,7 @@ export async function GET(
       pageCount: true,
       errorMessage: true,
       processingStartedAt: true,
+      updatedAt: true,
     },
   });
 
@@ -36,12 +37,19 @@ export async function GET(
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
 
-  // Automatic stale job recovery: if document stuck in PROCESSING for > 120s
-  if (
+  // Automatic stale job recovery: a document stuck in PROCESSING for > 120s,
+  // or left in UPLOADED because the worker never picked the job up, is marked
+  // FAILED so the UI stops spinning and offers Retry.
+  const isStaleProcessing =
     doc.status === "PROCESSING" &&
     doc.processingStartedAt &&
-    Date.now() - new Date(doc.processingStartedAt).getTime() > STALE_JOB_THRESHOLD_MS
-  ) {
+    Date.now() - new Date(doc.processingStartedAt).getTime() > STALE_JOB_THRESHOLD_MS;
+  const isStaleUploaded =
+    doc.status === "UPLOADED" &&
+    doc.updatedAt &&
+    Date.now() - new Date(doc.updatedAt).getTime() > STALE_JOB_THRESHOLD_MS;
+
+  if (isStaleProcessing || isStaleUploaded) {
     await db
       .update(documents)
       .set({

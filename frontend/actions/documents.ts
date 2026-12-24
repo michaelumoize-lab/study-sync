@@ -10,15 +10,36 @@ import { generatePresignedUploadUrl, deleteR2Object } from "@/lib/r2";
 import { entitlementService } from "@/lib/entitlements";
 import type { ActionResult } from "@/types/action-result";
 import type { DocumentItem, DocumentStatus } from "@/types/document";
+import { fetchBackend } from "@/lib/backend";
 
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
-const rawBackendUrl =
-  process.env.FASTAPI_URL ||
-  process.env.BACKEND_URL ||
-  process.env.INTERNAL_BACKEND_URL ||
-  "http://localhost:8000";
-const FASTAPI_URL = rawBackendUrl.replace(/\/+$/, "");
-const INTERNAL_API_SECRET = process.env.INTERNAL_API_SECRET || "";
+const INGESTION_UNAVAILABLE_MESSAGE =
+  "Could not reach the ingestion service. Please retry in a moment.";
+
+/**
+ * Ask the FastAPI worker to ingest a document. Returns an error message when
+ * the job could not be queued, so callers can mark the document FAILED
+ * (which shows the Retry button) instead of leaving it stuck in UPLOADED.
+ */
+async function dispatchIngestion(documentId: string): Promise<string | null> {
+  try {
+    const res = await fetchBackend(`/internal/documents/${documentId}/ingest`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      console.error(
+        `[dispatchIngestion] Ingestion service returned ${res.status}: ${body.slice(0, 300)}`
+      );
+      return INGESTION_UNAVAILABLE_MESSAGE;
+    }
+    return null;
+  } catch (err) {
+    console.error("[dispatchIngestion] Could not reach ingestion service:", err);
+    return INGESTION_UNAVAILABLE_MESSAGE;
+  }
+}
 
 interface CreateUploadSessionInput {
   courseId: string;
@@ -171,30 +192,19 @@ export async function confirmDocumentUploadAction(
       })
       .where(eq(documents.id, documentId));
 
-    // 3. Dispatch asynchronous ingestion job to FastAPI worker
-    try {
-      const response = await fetch(
-        `${FASTAPI_URL}/internal/documents/${documentId}/ingest`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Internal-Secret": INTERNAL_API_SECRET,
-          },
-        }
-      );
-
-      if (!response.ok) {
-        console.warn(
-          `[confirmDocumentUploadAction] FastAPI responded with status ${response.status}`
-        );
-      }
-    } catch (apiErr) {
-      console.warn(
-        `[confirmDocumentUploadAction] Could not reach FastAPI worker directly at ${FASTAPI_URL}:`,
-        apiErr
-      );
-      // Background worker might be starting; document remains UPLOADED for recovery
+    // 3. Dispatch asynchronous ingestion job to FastAPI worker. If it cannot
+    // be queued, mark the document FAILED so the UI shows the error and the
+    // Retry button instead of spinning forever.
+    const dispatchError = await dispatchIngestion(documentId);
+    if (dispatchError) {
+      await db
+        .update(documents)
+        .set({
+          status: "FAILED",
+          errorMessage: dispatchError,
+          updatedAt: new Date(),
+        })
+        .where(eq(documents.id, documentId));
     }
 
     revalidatePath("/dashboard");
@@ -203,7 +213,7 @@ export async function confirmDocumentUploadAction(
 
     return {
       success: true,
-      data: { status: "UPLOADED" },
+      data: { status: dispatchError ? "FAILED" : "UPLOADED" },
     };
   } catch (err) {
     console.error("[confirmDocumentUploadAction] Error:", err);
@@ -357,27 +367,13 @@ export async function retryDocumentIngestionAction(
     })
     .where(eq(documents.id, documentId));
 
-  try {
-    const res = await fetch(`${FASTAPI_URL}/internal/documents/${documentId}/ingest`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(INTERNAL_API_SECRET
-          ? { "X-Internal-Secret": INTERNAL_API_SECRET }
-          : {}),
-      },
-    });
-
-    if (!res.ok) {
-      throw new Error(`Ingestion service returned ${res.status}`);
-    }
-  } catch (err) {
-    console.error("[retryDocumentIngestionAction] Trigger error:", err);
+  const dispatchError = await dispatchIngestion(documentId);
+  if (dispatchError) {
     await db
       .update(documents)
       .set({
         status: "FAILED",
-        errorMessage: "Could not reach ingestion service. Please try again shortly.",
+        errorMessage: dispatchError,
         updatedAt: new Date(),
       })
       .where(eq(documents.id, documentId));

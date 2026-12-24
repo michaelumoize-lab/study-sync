@@ -24,6 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { fetchDocumentStatus } from "@/lib/document-status";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -72,11 +73,9 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
 
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/documents/${document.id}/status`);
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await fetchDocumentStatus(document.id);
 
-        if (data.status) {
+        if (data?.status) {
           setCurrentStatus(data.status);
           if (data.pageCount) setPageCount(data.pageCount);
           if (data.errorMessage) setErrorMessage(data.errorMessage);

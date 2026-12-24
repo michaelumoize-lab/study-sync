@@ -18,6 +18,7 @@ import {
   cancelDocumentUploadSessionAction,
 } from "@/actions/documents";
 import { formatFileSize } from "@/types/document";
+import { fetchDocumentStatus } from "@/lib/document-status";
 import {
   Upload,
   FileText,
@@ -234,12 +235,24 @@ export function PdfUploadDialog({
         throw new Error(confirmResult.error);
       }
 
+      // The file is safely in storage but the ingestion job could not be
+      // queued. Keep the document (it shows a Retry button) rather than
+      // cancelling the upload session.
+      if (confirmResult.data.status === "FAILED") {
+        const err =
+          "Your file was uploaded, but indexing could not start. Use Retry on the document in a moment.";
+        setErrorMessage(err);
+        setState("ERROR");
+        toast.error(err);
+        onSuccess?.();
+        return;
+      }
+
       // 4. Poll status endpoint every 2 seconds until READY or FAILED
       pollIntervalRef.current = setInterval(async () => {
         try {
-          const res = await fetch(`/api/documents/${documentId}/status`);
-          if (!res.ok) return;
-          const data = await res.json();
+          const data = await fetchDocumentStatus(documentId);
+          if (!data) return;
 
           if (data.status === "READY") {
             if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);

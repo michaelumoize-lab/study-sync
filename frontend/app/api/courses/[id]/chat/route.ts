@@ -4,18 +4,11 @@ import { db } from "@/db";
 import { courses, documents, chatThreads } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { entitlementService } from "@/lib/entitlements";
+import { fetchBackend } from "@/lib/backend";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
-
-const rawBackendUrl =
-  process.env.FASTAPI_URL ||
-  process.env.BACKEND_URL ||
-  process.env.INTERNAL_BACKEND_URL ||
-  "http://localhost:8000";
-const FASTAPI_URL = rawBackendUrl.replace(/\/+$/, "");
-const INTERNAL_API_SECRET = process.env.INTERNAL_API_SECRET || "studysync-internal-secret-2026";
 
 export async function POST(
   request: NextRequest,
@@ -112,15 +105,10 @@ export async function POST(
   }
 
   // 6. Forward streaming request to FastAPI
-  const fastApiUrl = `${FASTAPI_URL}/internal/courses/${courseId}/chat/stream`;
-
   try {
-    const upstreamRes = await fetch(fastApiUrl, {
+    const upstreamRes = await fetchBackend(`/internal/courses/${courseId}/chat/stream`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Internal-Secret": INTERNAL_API_SECRET,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         thread_id: threadId,
         user_prompt: userPrompt,
@@ -133,7 +121,11 @@ export async function POST(
 
     if (!upstreamRes.ok || !upstreamRes.body) {
       const errText = await upstreamRes.text();
-      console.error("[Chat Proxy] Upstream FastAPI error:", upstreamRes.status, errText);
+      console.error(
+        "[Chat Proxy] Upstream FastAPI error:",
+        upstreamRes.status,
+        errText.slice(0, 300)
+      );
       return NextResponse.json(
         { error: "AI Tutor service is momentarily unavailable. Please retry." },
         { status: 502 }
