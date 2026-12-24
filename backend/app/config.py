@@ -4,7 +4,9 @@ from functools import lru_cache
 class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     PORT: int = 8000
-    INTERNAL_API_SECRET: str = "studysync-internal-secret-2026"
+    # Shared secret with Next.js. No default: internal routes refuse every
+    # request until it is configured (see verify_internal_secret).
+    INTERNAL_API_SECRET: str = ""
     
     # Neon PostgreSQL
     DATABASE_URL: str = ""
