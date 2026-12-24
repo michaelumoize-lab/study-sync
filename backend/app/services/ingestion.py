@@ -1,4 +1,5 @@
 import time
+from typing import Callable, Dict, Any, List, Optional
 from app.services.storage import download_pdf_bytes, delete_r2_object
 from app.services.extractor import extract_pdf_pages, ScannedPDFException
 from app.services.chunker import chunk_extracted_pages
@@ -8,7 +9,12 @@ from app.services.db import (
     mark_document_processing,
     persist_document_chunks_atomic,
     mark_document_failed,
+    find_stale_processing_documents,
+    mark_document_stale_retry,
 )
+
+STALE_PROCESSING_THRESHOLD_SECONDS = 90
+STALE_RETRY_MARKER = "[auto-recovery-attempt-1]"
 
 def run_document_ingestion(document_id: str) -> None:
     """
@@ -80,7 +86,41 @@ def run_document_ingestion(document_id: str) -> None:
         delete_r2_object(r2_key)
 
     except Exception as e:
-        error_msg = f"Ingestion error: {str(e)}"
+        error_msg = f"We couldn't process this document ({str(e)}). Click Retry to attempt again."
         print(f"[Ingestion] Unexpected error processing {document_id}: {error_msg}")
         mark_document_failed(document_id, error_msg)
-        delete_r2_object(r2_key)
+        # Preserve raw R2 object on transient failures so one-click Retry Ingestion works!
+
+
+def recover_stale_documents(
+    threshold_seconds: int = STALE_PROCESSING_THRESHOLD_SECONDS,
+    scheduler: Optional[Callable[[str], None]] = None,
+) -> Dict[str, List[str]]:
+    """
+    Inspects documents stuck in PROCESSING longer than `threshold_seconds`.
+    - First timeout: marks auto-recovery attempt and re-schedules ingestion once.
+    - Subsequent timeout: marks FAILED with a clear user-facing Retry message.
+    """
+    stale_docs = find_stale_processing_documents(threshold_seconds=threshold_seconds)
+    retried: List[str] = []
+    failed: List[str] = []
+
+    for doc in stale_docs:
+        doc_id = str(doc["id"])
+        prev_msg = doc.get("error_message") or ""
+
+        if STALE_RETRY_MARKER in prev_msg:
+            mark_document_failed(
+                doc_id,
+                "Processing timed out after automatic retry. Click Retry Ingestion to try again.",
+            )
+            failed.append(doc_id)
+        else:
+            mark_document_stale_retry(doc_id, STALE_RETRY_MARKER)
+            if scheduler:
+                scheduler(doc_id)
+            else:
+                run_document_ingestion(doc_id)
+            retried.append(doc_id)
+
+    return {"retried": retried, "failed": failed}

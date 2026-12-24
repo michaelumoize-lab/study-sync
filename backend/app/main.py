@@ -2,8 +2,10 @@ from fastapi import FastAPI, Depends, HTTPException, Security
 from fastapi.security.api_key import APIKeyHeader
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
+from app.services.telemetry import init_telemetry
 
 settings = get_settings()
+init_telemetry(settings.SENTRY_DSN, settings.ENVIRONMENT)
 
 app = FastAPI(
     title="StudySync AI & Ingestion Service",
@@ -31,9 +33,13 @@ def verify_internal_secret(api_key: str = Security(api_key_header)):
 # Include routers
 from app.api.routes.ingestion import router as ingestion_router
 from app.api.routes.chat import router as chat_router
+from app.api.routes.flashcards import router as flashcards_router
+from app.api.routes.quizzes import router as quizzes_router
 
 app.include_router(ingestion_router)
 app.include_router(chat_router)
+app.include_router(flashcards_router)
+app.include_router(quizzes_router)
 
 @app.get("/health")
 def health_check():

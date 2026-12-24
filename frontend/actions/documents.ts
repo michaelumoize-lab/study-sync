@@ -7,11 +7,17 @@ import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { slugify } from "@/lib/slug";
 import { generatePresignedUploadUrl, deleteR2Object } from "@/lib/r2";
+import { entitlementService } from "@/lib/entitlements";
 import type { ActionResult } from "@/types/action-result";
 import type { DocumentItem, DocumentStatus } from "@/types/document";
 
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
-const FASTAPI_URL = process.env.FASTAPI_URL || "http://localhost:8000";
+const rawBackendUrl =
+  process.env.FASTAPI_URL ||
+  process.env.BACKEND_URL ||
+  process.env.INTERNAL_BACKEND_URL ||
+  "http://localhost:8000";
+const FASTAPI_URL = rawBackendUrl.replace(/\/+$/, "");
 const INTERNAL_API_SECRET = process.env.INTERNAL_API_SECRET || "";
 
 interface CreateUploadSessionInput {
@@ -60,7 +66,19 @@ export async function createDocumentUploadSessionAction(
     };
   }
 
-  // 2. Validate file parameters
+  // 2. Enforce Centralized Document Upload Quotas (10/course, 25 total on Free)
+  const quota = await entitlementService.canUploadDocument(
+    session.user.id,
+    input.courseId
+  );
+  if (!quota.allowed) {
+    return {
+      success: false,
+      error: quota.reason || "Document upload limit reached.",
+    };
+  }
+
+  // 3. Validate file parameters
   if (input.fileSizeBytes <= 0 || input.fileSizeBytes > MAX_FILE_SIZE_BYTES) {
     return {
       success: false,
@@ -296,5 +314,80 @@ export async function cancelDocumentUploadSessionAction(
     console.error("[cancelDocumentUploadSessionAction] Error:", err);
     return { success: false, error: "Failed to cancel upload session" };
   }
+}
+
+/**
+ * Server Action: Retry ingestion for a FAILED document using the existing R2 object.
+ */
+export async function retryDocumentIngestionAction(
+  documentId: string,
+  courseSlug: string
+): Promise<ActionResult<void>> {
+  const session = await getServerSession();
+  if (!session?.user?.id) {
+    return { success: false, error: "Unauthorized" };
+  }
+
+  const doc = await db.query.documents.findFirst({
+    where: and(
+      eq(documents.id, documentId),
+      eq(documents.userId, session.user.id)
+    ),
+    columns: { id: true, status: true, r2Key: true },
+  });
+
+  if (!doc) {
+    return { success: false, error: "Document not found." };
+  }
+
+  if (!doc.r2Key) {
+    return {
+      success: false,
+      error: "Original file is no longer available. Please re-upload the PDF.",
+    };
+  }
+
+  await db
+    .update(documents)
+    .set({
+      status: "PROCESSING",
+      processingStartedAt: new Date(),
+      errorMessage: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(documents.id, documentId));
+
+  try {
+    const res = await fetch(`${FASTAPI_URL}/internal/documents/${documentId}/ingest`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(INTERNAL_API_SECRET
+          ? { "X-Internal-Secret": INTERNAL_API_SECRET }
+          : {}),
+      },
+    });
+
+    if (!res.ok) {
+      throw new Error(`Ingestion service returned ${res.status}`);
+    }
+  } catch (err) {
+    console.error("[retryDocumentIngestionAction] Trigger error:", err);
+    await db
+      .update(documents)
+      .set({
+        status: "FAILED",
+        errorMessage: "Could not reach ingestion service. Please try again shortly.",
+        updatedAt: new Date(),
+      })
+      .where(eq(documents.id, documentId));
+    return {
+      success: false,
+      error: "Could not start ingestion retry. Please try again shortly.",
+    };
+  }
+
+  revalidatePath(`/courses/${courseSlug}`);
+  return { success: true, data: undefined };
 }
 

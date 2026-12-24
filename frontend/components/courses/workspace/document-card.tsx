@@ -15,6 +15,7 @@ import {
   Eye,
   ExternalLink,
   Download,
+  RotateCcw,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -35,7 +36,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { deleteDocumentAction } from "@/actions/documents";
+import {
+  deleteDocumentAction,
+  retryDocumentIngestionAction,
+} from "@/actions/documents";
 import { formatFileSize, type DocumentItem, type DocumentStatus } from "@/types/document";
 import { cn } from "@/lib/utils";
 import { PdfPreviewDialog } from "./pdf-preview-dialog";
@@ -49,6 +53,7 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [isDeleting, startDeleteTransition] = useTransition();
+  const [isRetrying, startRetryTransition] = useTransition();
 
   // Local live status tracking
   const [currentStatus, setCurrentStatus] = useState<DocumentStatus>(document.status);
@@ -89,6 +94,19 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
 
     return () => clearInterval(interval);
   }, [document.id, document.title, currentStatus]);
+
+  const handleRetry = () => {
+    startRetryTransition(async () => {
+      const result = await retryDocumentIngestionAction(document.id, courseSlug);
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+      setCurrentStatus("PROCESSING");
+      setErrorMessage(null);
+      toast.success(`Retrying ingestion for "${document.title}"...`);
+    });
+  };
 
   const handleDelete = () => {
     startDeleteTransition(async () => {
@@ -210,6 +228,23 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
           <div className="flex items-center gap-2 shrink-0">
             {renderStatusBadge()}
 
+            {currentStatus === "FAILED" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRetry}
+                disabled={isRetrying}
+                className="h-7 gap-1 px-2.5 rounded-lg text-xs font-medium border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+              >
+                {isRetrying ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <RotateCcw className="size-3.5" />
+                )}
+                <span>Retry Ingestion</span>
+              </Button>
+            )}
+
             {currentStatus === "READY" && (
               <Button
                 variant="outline"
@@ -234,6 +269,20 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
+                {currentStatus === "FAILED" && (
+                  <>
+                    <DropdownMenuItem
+                      onClick={handleRetry}
+                      disabled={isRetrying}
+                      className="flex items-center gap-2 cursor-pointer text-amber-400 focus:text-amber-300"
+                    >
+                      <RotateCcw className="size-4" />
+                      <span>Retry Ingestion</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+
                 {currentStatus === "READY" && (
                   <>
                     <DropdownMenuItem

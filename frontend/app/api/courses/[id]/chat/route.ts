@@ -3,15 +3,19 @@ import { getServerSession } from "@/lib/get-session";
 import { db } from "@/db";
 import { courses, documents, chatThreads } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
-import { countUserRecentMessages } from "@/data/chat";
+import { entitlementService } from "@/lib/entitlements";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-const FASTAPI_URL = process.env.FASTAPI_URL || "http://localhost:8000";
+const rawBackendUrl =
+  process.env.FASTAPI_URL ||
+  process.env.BACKEND_URL ||
+  process.env.INTERNAL_BACKEND_URL ||
+  "http://localhost:8000";
+const FASTAPI_URL = rawBackendUrl.replace(/\/+$/, "");
 const INTERNAL_API_SECRET = process.env.INTERNAL_API_SECRET || "studysync-internal-secret-2026";
-const MAX_HOURLY_MESSAGES = 30;
 
 export async function POST(
   request: NextRequest,
@@ -34,13 +38,16 @@ export async function POST(
     return NextResponse.json({ error: "Course not found or access denied" }, { status: 404 });
   }
 
-  // 2. Check Rate Limit (30 messages in trailing 60 minutes)
-  const recentCount = await countUserRecentMessages(session.user.id, 60);
-  if (recentCount >= MAX_HOURLY_MESSAGES) {
+  // 2. Check Rate Limit (30 messages / 10 min via EntitlementService)
+  const chatQuota = await entitlementService.canSendChatMessage(session.user.id);
+  if (!chatQuota.allowed) {
     return NextResponse.json(
       {
-        error: "Study pace limit reached. You can send up to 30 questions per hour. Please take a short break!",
+        error:
+          chatQuota.reason ||
+          "Study pace limit reached. Please wait a few minutes before sending more questions.",
         isRateLimited: true,
+        retryAfterSeconds: chatQuota.retryAfterSeconds,
       },
       { status: 429 }
     );

@@ -3,9 +3,11 @@
 import { getServerSession } from "@/lib/get-session";
 import { db } from "@/db";
 import { courses } from "@/db/schema";
-import { count, eq, and } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getUniqueCourseSlug } from "@/lib/slug";
+import { entitlementService } from "@/lib/entitlements";
+import { trackServerEvent } from "@/lib/telemetry";
 import {
   createCourseSchema,
   updateCourseSchema,
@@ -13,8 +15,6 @@ import {
   type UpdateCourseInput,
 } from "@/types/course";
 import type { ActionResult } from "@/types/action-result";
-
-const MAX_FREE_COURSES = 5;
 
 interface DbErrorLike {
   code?: string;
@@ -66,17 +66,12 @@ export async function createCourse(
   }
 
   try {
-    // 2. Enforce Free Tier Quota
-    const existing = await db
-      .select({ value: count() })
-      .from(courses)
-      .where(eq(courses.userId, session.user.id));
-
-    const totalCourses = existing[0]?.value ?? 0;
-    if (totalCourses >= MAX_FREE_COURSES) {
+    // 2. Enforce Centralized Course Quota
+    const quota = await entitlementService.canCreateCourse(session.user.id);
+    if (!quota.allowed) {
       return {
         success: false,
-        error: `You have reached the Free Tier limit of ${MAX_FREE_COURSES} active courses. Delete an unused course to add another.`,
+        error: quota.reason || "Course limit reached.",
       };
     }
 
@@ -120,9 +115,12 @@ export async function createCourse(
       };
     }
 
-    // 5. Cache Revalidation
+    // 5. Cache Revalidation & Analytics
     revalidatePath("/dashboard");
     revalidatePath("/courses");
+    void trackServerEvent(session.user.id, "course_created", {
+      courseId: inserted.id,
+    });
 
     return {
       success: true,

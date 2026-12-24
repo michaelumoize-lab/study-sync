@@ -145,3 +145,41 @@ def mark_document_failed(document_id: str, error_message: str) -> None:
             conn.commit()
     except Exception as e:
         print(f"[mark_document_failed] Database error updating failure for {document_id}: {e}")
+
+
+def find_stale_processing_documents(threshold_seconds: int = 90) -> List[Dict[str, Any]]:
+    """
+    Finds documents stuck in PROCESSING longer than `threshold_seconds`.
+    """
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, course_id, user_id, title, r2_key, error_message, processing_started_at
+                FROM documents
+                WHERE status = 'PROCESSING'
+                  AND processing_started_at IS NOT NULL
+                  AND processing_started_at < NOW() - (%s * INTERVAL '1 second')
+                ORDER BY processing_started_at ASC;
+                """,
+                (threshold_seconds,),
+            )
+            return list(cur.fetchall())
+
+
+def mark_document_stale_retry(document_id: str, marker: str) -> None:
+    """Records an automatic stale-job recovery attempt before re-running ingestion."""
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE documents
+                SET status = 'PROCESSING',
+                    processing_started_at = NOW(),
+                    error_message = %s,
+                    updated_at = NOW()
+                WHERE id = %s;
+                """,
+                (marker, document_id),
+            )
+        conn.commit()

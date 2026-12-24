@@ -21,21 +21,29 @@ import { WorkspaceStats } from "./workspace-stats";
 import { DocumentList } from "./document-list";
 import { PdfUploadDialog } from "./pdf-upload-dialog";
 import { CourseChatView } from "./chat/course-chat-view";
+import { CourseFlashcardsView } from "./flashcards/course-flashcards-view";
+import { CourseQuizzesView } from "./quizzes/course-quizzes-view";
 import { useSearchParams } from "next/navigation";
 import type { CourseWithStats } from "@/types/course";
 import type { DocumentItem } from "@/types/document";
 import type { ThreadListItem } from "@/data/chat";
+import type { FlashcardDeckSummary } from "@/types/flashcard";
+import type { QuizSummary } from "@/types/quiz";
 
 interface WorkspaceViewProps {
   course: CourseWithStats;
   documents: DocumentItem[];
   initialThreads?: ThreadListItem[];
+  initialDecks?: FlashcardDeckSummary[];
+  initialQuizzes?: QuizSummary[];
 }
 
 export function WorkspaceView({
   course,
   documents,
   initialThreads = [],
+  initialDecks = [],
+  initialQuizzes = [],
 }: WorkspaceViewProps) {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") || "overview";
@@ -228,76 +236,20 @@ export function WorkspaceView({
 
         {/* TAB 4: FLASHCARDS */}
         <TabsContent value="flashcards" className="space-y-6 mt-0 focus-visible:outline-none">
-          <div className="rounded-2xl border border-border/70 bg-card/40 p-6 sm:p-8 text-center space-y-4">
-            <div className="flex size-14 mx-auto items-center justify-center rounded-2xl bg-purple-500/10 text-purple-500 ring-8 ring-purple-500/5">
-              <Layers className="size-7" />
-            </div>
-
-            <div className="space-y-1.5 max-w-md mx-auto">
-              <h3 className="text-lg font-bold tracking-tight text-foreground">
-                Active Recall Flashcards
-              </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Generate flashcard decks automatically from key definitions, formulas, and concepts found in your uploaded materials.
-              </p>
-            </div>
-
-            {documents.length === 0 ? (
-              <div className="pt-2">
-                <p className="text-xs text-muted-foreground mb-3">
-                  Upload course slides to generate your first flashcard deck.
-                </p>
-                <PdfUploadDialog
-                  courseId={course.id}
-                  courseSlug={course.slug}
-                  courseTitle={course.title}
-                />
-              </div>
-            ) : (
-              <div className="pt-2">
-                <Badge variant="outline" className="border-purple-500/30 bg-purple-500/10 text-purple-400 text-xs">
-                  {course.stats.deckCount} Active Decks
-                </Badge>
-              </div>
-            )}
-          </div>
+          <CourseFlashcardsView
+            course={course}
+            documents={documents}
+            initialDecks={initialDecks}
+          />
         </TabsContent>
 
         {/* TAB 5: QUIZZES */}
         <TabsContent value="quizzes" className="space-y-6 mt-0 focus-visible:outline-none">
-          <div className="rounded-2xl border border-border/70 bg-card/40 p-6 sm:p-8 text-center space-y-4">
-            <div className="flex size-14 mx-auto items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-500 ring-8 ring-emerald-500/5">
-              <HelpCircle className="size-7" />
-            </div>
-
-            <div className="space-y-1.5 max-w-md mx-auto">
-              <h3 className="text-lg font-bold tracking-tight text-foreground">
-                Practice Exams & Quizzes
-              </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Test your mastery under exam conditions with multiple-choice, true/false, and short-answer questions.
-              </p>
-            </div>
-
-            {documents.length === 0 ? (
-              <div className="pt-2">
-                <p className="text-xs text-muted-foreground mb-3">
-                  Upload course materials first to generate diagnostic practice quizzes.
-                </p>
-                <PdfUploadDialog
-                  courseId={course.id}
-                  courseSlug={course.slug}
-                  courseTitle={course.title}
-                />
-              </div>
-            ) : (
-              <div className="pt-2">
-                <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs">
-                  {course.stats.quizCount} Quizzes Available
-                </Badge>
-              </div>
-            )}
-          </div>
+          <CourseQuizzesView
+            course={course}
+            documents={documents}
+            initialQuizzes={initialQuizzes}
+          />
         </TabsContent>
       </Tabs>
     </div>
