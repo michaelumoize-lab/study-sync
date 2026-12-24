@@ -1,3 +1,5 @@
+import hmac
+
 from fastapi import FastAPI, Depends, HTTPException, Security
 from fastapi.security.api_key import APIKeyHeader
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,7 +28,11 @@ app.add_middleware(
 api_key_header = APIKeyHeader(name="X-Internal-Secret", auto_error=False)
 
 def verify_internal_secret(api_key: str = Security(api_key_header)):
-    if settings.INTERNAL_API_SECRET and api_key != settings.INTERNAL_API_SECRET:
+    # Fail closed: an unset secret must never leave internal routes open.
+    expected = settings.INTERNAL_API_SECRET
+    if not expected:
+        raise HTTPException(status_code=503, detail="Internal API secret is not configured")
+    if not api_key or not hmac.compare_digest(api_key, expected):
         raise HTTPException(status_code=403, detail="Unauthorized internal request")
     return True
 
