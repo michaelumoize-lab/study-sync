@@ -22,6 +22,10 @@ export default async function CoursesLayout({
     redirect("/auth/sign-in?redirectTo=/courses");
   }
 
+  if (!session.user.emailVerified) {
+    redirect("/auth/verify-email");
+  }
+
   return (
     <TooltipProvider delayDuration={0}>
       <WorkspaceProvider>

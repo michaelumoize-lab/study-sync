@@ -3,6 +3,7 @@
 import { CreateCourseDialog } from "./create-course-dialog";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useIsHydrated } from "@/components/auth/use-is-hydrated";
 
 interface DashboardHeaderProps {
   user: {
@@ -18,10 +19,12 @@ export function DashboardHeader({
   courseCount,
   maxCourses = 5,
 }: DashboardHeaderProps) {
+  const isHydrated = useIsHydrated();
   const displayName = user.name || user.email.split("@")[0];
 
-  // Time-of-day greeting
+  // Time-of-day greeting computed only after hydration to avoid SSR/client timezone mismatch (React #418)
   const getGreeting = () => {
+    if (!isHydrated) return "Welcome back";
     const hour = new Date().getHours();
     if (hour < 12) return "Good morning";
     if (hour < 18) return "Good afternoon";

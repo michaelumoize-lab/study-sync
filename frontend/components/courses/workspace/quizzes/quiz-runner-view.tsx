@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useMemo, useTransition } from "react";
+import { useEffect, useState, useMemo, useTransition } from "react";
 import Link from "next/link";
-import { formatDistanceToNow } from "date-fns";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+import { MarkdownContent } from "@/components/ui/markdown-content";
+import { RelativeTime } from "@/components/ui/relative-time";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -25,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { cleanDocumentTitle } from "@/lib/document-title";
 import { PdfPreviewDialog } from "../pdf-preview-dialog";
 import { submitQuizAttemptAction } from "@/actions/quizzes";
 import type { CourseWithStats } from "@/types/course";
@@ -39,6 +42,24 @@ interface QuizRunnerViewProps {
 
 const OPTION_LABELS = ["A", "B", "C", "D"] as const;
 
+function getQuizProgressStorageKey(quizId: string): string {
+  return `studysync:quiz-progress:${quizId}`;
+}
+
+function InlineMathMarkdown({ content }: { content: string }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm, remarkMath]}
+      rehypePlugins={[rehypeKatex]}
+      components={{
+        p: ({ children }) => <span>{children}</span>,
+      }}
+    >
+      {content}
+    </ReactMarkdown>
+  );
+}
+
 export function QuizRunnerView({
   course,
   quiz,
@@ -46,12 +67,76 @@ export function QuizRunnerView({
 }: QuizRunnerViewProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [hasLoadedProgress, setHasLoadedProgress] = useState(false);
   const [attempts, setAttempts] = useState<QuizAttemptItem[]>(quiz.attempts);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [latestSubmittedAttempt, setLatestSubmittedAttempt] =
     useState<QuizAttemptItem | null>(null);
   const [showDetachedExcerpt, setShowDetachedExcerpt] = useState(false);
   const [isSubmitting, startSubmitTransition] = useTransition();
+
+  // Restore saved in-progress answers after hydration
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(getQuizProgressStorageKey(quiz.id));
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          answers?: Record<string, unknown>;
+          currentIndex?: unknown;
+        };
+        const validIds = new Set(quiz.questions.map((q) => q.id));
+        const restoredAnswers: Record<string, number> = {};
+        if (parsed.answers && typeof parsed.answers === "object") {
+          for (const [qId, opt] of Object.entries(parsed.answers)) {
+            if (
+              validIds.has(qId) &&
+              typeof opt === "number" &&
+              Number.isInteger(opt) &&
+              opt >= 0 &&
+              opt <= 3
+            ) {
+              restoredAnswers[qId] = opt;
+            }
+          }
+        }
+        if (Object.keys(restoredAnswers).length > 0) {
+          setAnswers(restoredAnswers);
+        }
+        if (
+          typeof parsed.currentIndex === "number" &&
+          Number.isInteger(parsed.currentIndex) &&
+          quiz.questions.length > 0
+        ) {
+          const clamped = Math.max(
+            0,
+            Math.min(parsed.currentIndex, quiz.questions.length - 1)
+          );
+          setCurrentIndex(clamped);
+        }
+      }
+    } catch {
+      // Ignore storage/parse errors (e.g. private browsing or corrupt entry)
+    } finally {
+      setHasLoadedProgress(true);
+    }
+  }, [quiz.id, quiz.questions]);
+
+  // Persist in-progress answers and position across page reloads
+  useEffect(() => {
+    if (!hasLoadedProgress || isSubmitted) return;
+    try {
+      if (Object.keys(answers).length === 0 && currentIndex === 0) {
+        window.localStorage.removeItem(getQuizProgressStorageKey(quiz.id));
+      } else {
+        window.localStorage.setItem(
+          getQuizProgressStorageKey(quiz.id),
+          JSON.stringify({ answers, currentIndex })
+        );
+      }
+    } catch {
+      // Ignore storage quota / privacy errors
+    }
+  }, [quiz.id, answers, currentIndex, hasLoadedProgress, isSubmitted]);
 
   // PDF preview modal state
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
@@ -117,6 +202,11 @@ export function QuizRunnerView({
         return;
       }
 
+      try {
+        window.localStorage.removeItem(getQuizProgressStorageKey(quiz.id));
+      } catch {
+        // Ignore storage errors
+      }
       setLatestSubmittedAttempt(res.data);
       setAttempts((prev) => [res.data, ...prev]);
       setIsSubmitted(true);
@@ -125,6 +215,11 @@ export function QuizRunnerView({
   };
 
   const handleRetake = () => {
+    try {
+      window.localStorage.removeItem(getQuizProgressStorageKey(quiz.id));
+    } catch {
+      // Ignore storage errors
+    }
     setAnswers({});
     setCurrentIndex(0);
     setIsSubmitted(false);
@@ -178,7 +273,7 @@ export function QuizRunnerView({
               <p className="text-xs text-muted-foreground truncate">
                 {course.title}
                 {quiz.sourceDocumentTitle
-                  ? ` · ${quiz.sourceDocumentTitle}`
+                  ? ` · ${cleanDocumentTitle(quiz.sourceDocumentTitle)}`
                   : " · All Course Materials"}
               </p>
             </div>
@@ -257,9 +352,7 @@ export function QuizRunnerView({
                         Attempt {idx + 1}
                       </span>
                       <p className="text-[11px] text-muted-foreground">
-                        {formatDistanceToNow(new Date(att.completedAt), {
-                          addSuffix: true,
-                        })}
+                        <RelativeTime date={att.completedAt} />
                       </p>
                     </div>
                     <Badge
@@ -295,12 +388,12 @@ export function QuizRunnerView({
                   className="rounded-2xl border border-border/70 bg-card/50 p-4 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm font-medium text-foreground">
+                    <div className="text-sm font-medium text-foreground">
                       <span className="text-muted-foreground mr-2">
                         Q{idx + 1}.
                       </span>
-                      {q.question}
-                    </p>
+                      <InlineMathMarkdown content={q.question} />
+                    </div>
                     {isRight ? (
                       <CheckCircle2 className="size-5 shrink-0 text-emerald-400" />
                     ) : (
@@ -309,18 +402,21 @@ export function QuizRunnerView({
                   </div>
                   <div className="text-xs space-y-1">
                     {!isRight && chosen !== undefined && (
-                      <p className="text-rose-400">
-                        Your answer: {OPTION_LABELS[chosen]}. {q.options[chosen]}
-                      </p>
+                      <div className="text-rose-400">
+                        Your answer: {OPTION_LABELS[chosen]}.{" "}
+                        <InlineMathMarkdown content={q.options[chosen]} />
+                      </div>
                     )}
-                    <p className="text-emerald-400">
+                    <div className="text-emerald-400">
                       Correct answer: {OPTION_LABELS[q.correctOptionIndex]}.{" "}
-                      {q.options[q.correctOptionIndex]}
-                    </p>
+                      <InlineMathMarkdown
+                        content={q.options[q.correctOptionIndex]}
+                      />
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed pt-1 border-t border-border/50">
-                    {q.explanation}
-                  </p>
+                  <div className="text-xs text-muted-foreground leading-relaxed pt-1 border-t border-border/50">
+                    <InlineMathMarkdown content={q.explanation} />
+                  </div>
                 </div>
               );
             })}
@@ -344,14 +440,11 @@ export function QuizRunnerView({
               )}
             </div>
 
-            <div className="prose prose-base dark:prose-invert max-w-none font-medium text-foreground leading-relaxed">
-              <ReactMarkdown
-                remarkPlugins={[remarkMath]}
-                rehypePlugins={[rehypeKatex]}
-              >
-                {currentQuestion.question}
-              </ReactMarkdown>
-            </div>
+            <MarkdownContent
+              content={currentQuestion.question}
+              enableCodeHighlight={false}
+              className="prose-base font-medium"
+            />
 
             {/* 4 Options */}
             <div className="space-y-2.5">
@@ -400,7 +493,7 @@ export function QuizRunnerView({
                       {OPTION_LABELS[idx]}
                     </span>
                     <span className="flex-1 text-sm leading-relaxed">
-                      {optionText}
+                      <InlineMathMarkdown content={optionText} />
                     </span>
                     {hasAnsweredCurrent && isCorrectOption && (
                       <CheckCircle2 className="size-5 shrink-0 text-emerald-400 mt-0.5" />
@@ -442,7 +535,9 @@ export function QuizRunnerView({
 
                 <div className="text-xs sm:text-sm text-foreground/90 leading-relaxed flex items-start gap-2">
                   <BookOpen className="size-4 shrink-0 text-muted-foreground mt-0.5" />
-                  <p>{currentQuestion.explanation}</p>
+                  <div>
+                    <InlineMathMarkdown content={currentQuestion.explanation} />
+                  </div>
                 </div>
 
                 {currentQuestion.citation && (
@@ -458,7 +553,7 @@ export function QuizRunnerView({
                         <FileText className="size-3.5 text-emerald-400" />
                       )}
                       <span className="truncate max-w-[240px]">
-                        {currentQuestion.citation.documentTitle}
+                        {cleanDocumentTitle(currentQuestion.citation.documentTitle)}
                       </span>
                       <span className="font-medium text-foreground">
                         p. {currentQuestion.citation.pageNumber}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { formatDistanceToNow } from "date-fns";
+import { RelativeTime } from "@/components/ui/relative-time";
 import {
   FileText,
   MessageSquare,
@@ -75,10 +75,6 @@ export function RecentActivity({
       {activities.length > 0 ? (
         <div className="rounded-2xl border border-border/60 bg-card/40 divide-y divide-border/30 overflow-hidden shadow-xs">
           {activities.map((item) => {
-            const relativeTime = formatDistanceToNow(new Date(item.timestamp), {
-              addSuffix: true,
-            });
-
             return (
               <Link
                 key={item.id}
@@ -118,7 +114,7 @@ export function RecentActivity({
                 <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-muted-foreground pl-12.5 sm:pl-0 shrink-0">
                   <span className="flex items-center gap-1 text-[11px]">
                     <Clock className="size-3" />
-                    {relativeTime}
+                    <RelativeTime date={item.timestamp} />
                   </span>
                   <ArrowRight className="size-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-1 group-hover:text-primary" />
                 </div>

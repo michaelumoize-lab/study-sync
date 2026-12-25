@@ -33,6 +33,10 @@ export default async function DashboardLayout({
     redirect("/auth/sign-in?redirectTo=/dashboard");
   }
 
+  if (!session.user.emailVerified) {
+    redirect("/auth/verify-email");
+  }
+
   return (
     <TooltipProvider delayDuration={0}>
       <SidebarProvider>

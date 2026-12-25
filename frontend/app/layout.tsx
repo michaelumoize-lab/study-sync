@@ -37,6 +37,11 @@ export default function RootLayout({
 }: Readonly<{
   children: ReactNode
 }>) {
+  const enabledSocialProviders: ("google")[] =
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+      ? ["google"]
+      : []
+
   return (
     <html
       lang="en"
@@ -54,7 +59,7 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
-          <Providers>
+          <Providers socialProviders={enabledSocialProviders}>
             {children}
           </Providers>
         </ThemeProvider>

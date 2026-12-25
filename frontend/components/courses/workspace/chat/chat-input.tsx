@@ -21,6 +21,7 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { cleanDocumentTitle } from "@/lib/document-title";
 import type { DocumentItem } from "@/types/document";
 
 interface ChatInputProps {
@@ -102,7 +103,7 @@ export function ChatInput({
               >
                 <Filter className="size-3" />
                 <span className="truncate max-w-[160px]">
-                  {selectedDoc ? selectedDoc.title : "All Course Materials"}
+                  {selectedDoc ? cleanDocumentTitle(selectedDoc.title) : "All Course Materials"}
                 </span>
                 <ChevronDown className="size-2.5 opacity-60 ml-0.5" />
               </Button>
@@ -130,7 +131,7 @@ export function ChatInput({
                   className="text-xs cursor-pointer gap-2"
                 >
                   <FileText className="size-3.5 text-muted-foreground shrink-0" />
-                  <span className="truncate flex-1">{doc.title}</span>
+                  <span className="truncate flex-1">{cleanDocumentTitle(doc.title)}</span>
                   {selectedDocumentId === doc.id && (
                     <Check className="size-3.5 text-primary shrink-0" />
                   )}

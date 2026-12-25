@@ -1,4 +1,5 @@
 import time
+from functools import lru_cache
 from typing import List
 from google import genai
 from google.genai import types
@@ -7,6 +8,7 @@ from app.config import get_settings
 
 settings = get_settings()
 
+@lru_cache(maxsize=1)
 def get_genai_client():
     return genai.Client(api_key=settings.GEMINI_API_KEY)
 

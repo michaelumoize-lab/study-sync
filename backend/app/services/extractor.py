@@ -1,8 +1,6 @@
 import io
 import re
 from typing import List, NamedTuple
-import pdfplumber
-import pypdf
 
 class ScannedPDFException(Exception):
     """Raised when an uploaded PDF does not contain extractable digital text."""
@@ -30,6 +28,9 @@ def extract_pdf_pages(pdf_bytes: bytes) -> List[ExtractedPage]:
     Extracts text page by page using pdfplumber with a pypdf fallback.
     Enforces minimum digital text requirement (> 100 characters total).
     """
+    import pdfplumber
+    import pypdf
+
     pages: List[ExtractedPage] = []
     total_chars = 0
 

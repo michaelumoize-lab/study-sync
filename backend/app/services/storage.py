@@ -1,10 +1,13 @@
-import boto3
-from botocore.config import Config
+from functools import lru_cache
 from app.config import get_settings
 
 settings = get_settings()
 
+@lru_cache(maxsize=1)
 def get_s3_client():
+    import boto3
+    from botocore.config import Config
+
     return boto3.client(
         "s3",
         endpoint_url=settings.r2_endpoint,

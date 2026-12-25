@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "katex/dist/katex.min.css";
@@ -191,4 +192,88 @@
     opacity: 0;
     translate: 0 2rem;
   }
+}
+
+/* ---- Markdown, KaTeX & Syntax Highlighting (Night Sky theme) ---- */
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+}
+
+.hljs {
+  color: #e4e8ff;
+  background: transparent;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #7a84a8;
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-subst {
+  color: #c4b5fd;
+  font-weight: 500;
+}
+
+.hljs-literal,
+.hljs-number,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag .hljs-attr {
+  color: #f9a8d4;
+}
+
+.hljs-string,
+.hljs-doctag {
+  color: #86efac;
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-selector-id,
+.hljs-title.function_ {
+  color: #a3b1ff;
+}
+
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-title.class_ {
+  color: #fde68a;
+}
+
+.hljs-tag,
+.hljs-name,
+.hljs-attribute {
+  color: #93c5fd;
+}
+
+.hljs-regexp,
+.hljs-link {
+  color: #67e8f9;
+}
+
+.hljs-symbol,
+.hljs-bullet,
+.hljs-built_in,
+.hljs-builtin-name {
+  color: #fdba74;
+}
+
+.hljs-meta {
+  color: #94a3b8;
+}
+
+.hljs-deletion {
+  color: #fda4af;
+  background: rgb(255 107 127 / 0.12);
+}
+
+.hljs-addition {
+  color: #86efac;
+  background: rgb(134 239 172 / 0.12);
 }

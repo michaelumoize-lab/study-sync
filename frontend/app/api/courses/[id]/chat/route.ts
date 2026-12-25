@@ -21,6 +21,13 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (!session.user.emailVerified) {
+    return NextResponse.json(
+      { error: "Please verify your email address before using AI Tutor." },
+      { status: 403 }
+    );
+  }
+
   // 1. Verify user owns course
   const course = await db.query.courses.findFirst({
     where: and(eq(courses.id, courseId), eq(courses.userId, session.user.id)),

@@ -9,10 +9,17 @@ import { authClient } from "@/lib/auth-client";
 import { lastLoginMethodPlugin } from "@/lib/auth/last-login-method-plugin";
 import { multiSessionPlugin } from "@/lib/auth/multi-session-plugin";
 import { getQueryClient } from "@/lib/query-client";
+import type { AuthProviderProps } from "@better-auth-ui/react";
 import { AuthProvider } from "./auth/auth-provider";
 import { Toaster } from "./ui/sonner";
 
-export function Providers({ children }: { children: ReactNode }) {
+export function Providers({
+  children,
+  socialProviders = [],
+}: {
+  children: ReactNode;
+  socialProviders?: AuthProviderProps["socialProviders"];
+}) {
   const router = useRouter();
   const queryClient = getQueryClient();
 
@@ -21,7 +28,11 @@ export function Providers({ children }: { children: ReactNode }) {
       <AuthProvider
         authClient={authClient}
         redirectTo="/dashboard"
-        socialProviders={["google", "github"]}
+        emailAndPassword={{
+          enabled: true,
+          requireEmailVerification: true,
+        }}
+        socialProviders={socialProviders}
         navigate={({ to, replace }) =>
           replace ? router.replace(to) : router.push(to)
         }

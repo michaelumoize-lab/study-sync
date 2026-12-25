@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { EditCourseDialog } from "./edit-course-dialog";
 import { DeleteCourseDialog } from "./delete-course-dialog";
 import type { CourseWithStats } from "@/types/course";
-import { formatDistanceToNow } from "date-fns";
+import { RelativeTime } from "@/components/ui/relative-time";
 
 interface CourseCardProps {
   course: CourseWithStats;
@@ -33,10 +33,6 @@ interface CourseCardProps {
 export function CourseCard({ course }: CourseCardProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-
-  const formattedDate = formatDistanceToNow(new Date(course.updatedAt), {
-    addSuffix: true,
-  });
 
   return (
     <>
@@ -143,7 +139,7 @@ export function CourseCard({ course }: CourseCardProps) {
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span className="flex items-center gap-1 text-[11px]">
               <Clock className="size-3" />
-              Last active {formattedDate}
+              Last active <RelativeTime date={course.updatedAt} />
             </span>
 
             <Link
