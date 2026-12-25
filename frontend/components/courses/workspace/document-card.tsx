@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useTransition } from "react";
-import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
+import { RelativeTime } from "@/components/ui/relative-time";
+import { cleanDocumentTitle } from "@/lib/document-title";
 import {
   FileText,
   Trash2,
@@ -60,10 +61,7 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
   const [currentStatus, setCurrentStatus] = useState<DocumentStatus>(document.status);
   const [pageCount, setPageCount] = useState<number>(document.pageCount);
   const [errorMessage, setErrorMessage] = useState<string | null>(document.errorMessage);
-
-  const formattedDate = formatDistanceToNow(new Date(document.createdAt), {
-    addSuffix: true,
-  });
+  const displayTitle = cleanDocumentTitle(document.title);
 
   // Short-polling effect while document is not yet finalized
   useEffect(() => {
@@ -81,9 +79,9 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
           if (data.errorMessage) setErrorMessage(data.errorMessage);
 
           if (data.status === "READY") {
-            toast.success(`"${document.title}" is ready for studying!`);
+            toast.success(`"${displayTitle}" is ready for studying!`);
           } else if (data.status === "FAILED") {
-            toast.error(`"${document.title}": ${data.errorMessage || "Processing failed."}`);
+            toast.error(`"${displayTitle}": ${data.errorMessage || "Processing failed."}`);
           }
         }
       } catch (err) {
@@ -92,7 +90,7 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
     }, 2500);
 
     return () => clearInterval(interval);
-  }, [document.id, document.title, currentStatus]);
+  }, [document.id, displayTitle, currentStatus]);
 
   const handleRetry = () => {
     startRetryTransition(async () => {
@@ -103,7 +101,7 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
       }
       setCurrentStatus("PROCESSING");
       setErrorMessage(null);
-      toast.success(`Retrying ingestion for "${document.title}"...`);
+      toast.success(`Retrying ingestion for "${displayTitle}"...`);
     });
   };
 
@@ -197,9 +195,9 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
                   currentStatus === "READY" &&
                     "cursor-pointer hover:text-primary transition-colors"
                 )}
-                title={currentStatus === "READY" ? "Click to preview PDF" : document.title}
+                title={currentStatus === "READY" ? "Click to preview PDF" : displayTitle}
               >
-                {document.title}
+                {displayTitle}
               </h4>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>{formatFileSize(document.fileSizeBytes)}</span>
@@ -212,7 +210,7 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
                   </>
                 )}
                 <span>•</span>
-                <span>{formattedDate}</span>
+                <span><RelativeTime date={document.createdAt} /></span>
               </div>
 
               {/* Failure explanation banner if failed */}
@@ -346,7 +344,7 @@ export function DocumentCard({ document, courseSlug }: DocumentCardProps) {
             <AlertDialogTitle>Delete document?</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to delete{" "}
-              <strong className="text-foreground">{document.title}</strong>? Any
+              <strong className="text-foreground">{displayTitle}</strong>? Any
               associated study flashcards or references will need to be re-indexed,
               and the file will be purged from storage.
             </AlertDialogDescription>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -34,11 +35,22 @@ export function EditCourseDialog({
   open,
   onOpenChange,
 }: EditCourseDialogProps) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [title, setTitle] = useState(course.title);
   const [description, setDescription] = useState(course.description || "");
   const [selectedColor, setSelectedColor] = useState(course.color);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (open) {
+      setTitle(course.title);
+      setDescription(course.description || "");
+      setSelectedColor(course.color);
+      setFieldErrors({});
+    }
+  }, [open, course.title, course.description, course.color]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,6 +81,18 @@ export function EditCourseDialog({
 
       toast.success("Course details updated.");
       onOpenChange(false);
+
+      const newSlug = result.data.slug;
+      const oldPrefix = `/courses/${course.slug}`;
+      if (
+        newSlug !== course.slug &&
+        (pathname === oldPrefix || pathname.startsWith(`${oldPrefix}/`))
+      ) {
+        const suffix = pathname.slice(oldPrefix.length);
+        const search =
+          typeof window !== "undefined" ? window.location.search : "";
+        router.replace(`/courses/${newSlug}${suffix}${search}`);
+      }
     });
   };
 

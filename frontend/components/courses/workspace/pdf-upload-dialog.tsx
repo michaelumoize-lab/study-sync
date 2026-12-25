@@ -19,6 +19,7 @@ import {
 } from "@/actions/documents";
 import { formatFileSize } from "@/types/document";
 import { fetchDocumentStatus } from "@/lib/document-status";
+import { cleanDocumentTitle } from "@/lib/document-title";
 import {
   Upload,
   FileText,
@@ -257,7 +258,7 @@ export function PdfUploadDialog({
           if (data.status === "READY") {
             if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
             setState("READY");
-            toast.success(`"${selectedFile.name.replace(/\.pdf$/i, "")}" indexed and ready!`);
+            toast.success(`"${cleanDocumentTitle(selectedFile.name)}" indexed and ready!`);
             onSuccess?.();
           } else if (data.status === "FAILED") {
             if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);

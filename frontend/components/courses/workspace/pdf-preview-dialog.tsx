@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatFileSize, type DocumentItem } from "@/types/document";
+import { cleanDocumentTitle } from "@/lib/document-title";
 import {
   FileText,
   ExternalLink,
@@ -36,6 +37,7 @@ export function PdfPreviewDialog({
 
   if (!document) return null;
 
+  const displayTitle = cleanDocumentTitle(document.title);
   const pageParam = initialPage ? `#page=${initialPage}&toolbar=1&navpanes=0` : `#toolbar=1&navpanes=0`;
   const previewUrl = `/api/documents/${document.id}/preview`;
   const downloadUrl = `/api/documents/${document.id}/preview?download=1`;
@@ -55,7 +57,7 @@ export function PdfPreviewDialog({
 
             <div className="min-w-0">
               <DialogTitle className="text-sm font-semibold text-foreground truncate max-w-sm sm:max-w-md md:max-w-lg">
-                {document.title}
+                {displayTitle}
               </DialogTitle>
               <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
                 <span>{formatFileSize(document.fileSizeBytes)}</span>

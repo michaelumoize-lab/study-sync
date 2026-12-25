@@ -5,6 +5,7 @@ import * as schema from "@/db/schema";
 import { admin, multiSession } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { lastLoginMethod } from "better-auth/plugins";
+import { sendVerificationEmail } from "@/lib/email";
 
 const BETTER_AUTH_SECRET = process.env.BETTER_AUTH_SECRET;
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
@@ -40,6 +41,19 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
+    requireEmailVerification: true,
+  },
+
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendVerificationEmail({
+        to: user.email,
+        name: user.name,
+        url,
+      });
+    },
   },
 
   user: {

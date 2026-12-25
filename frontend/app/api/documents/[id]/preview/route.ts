@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { documents } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { generatePresignedDownloadUrl } from "@/lib/r2";
+import { cleanDocumentTitle } from "@/lib/document-title";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -40,7 +41,7 @@ export async function GET(
   const isDownload = searchParams.get("download") === "1";
 
   try {
-    const filename = `${doc.title.replace(/\.pdf$/i, "")}.pdf`;
+    const filename = `${cleanDocumentTitle(doc.title)}.pdf`;
     const presignedUrl = await generatePresignedDownloadUrl(doc.r2Key, 3600, {
       inline: !isDownload,
       filename,

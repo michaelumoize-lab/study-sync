@@ -2,9 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useTransition } from "react";
 import Link from "next/link";
-import ReactMarkdown from "react-markdown";
-import remarkMath from "remark-math";
-import rehypeKatex from "rehype-katex";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -553,14 +551,11 @@ export function FlashcardStudyView({
                   </div>
 
                   <div className="flex-1 flex items-center justify-center py-6 overflow-y-auto">
-                    <div className="prose prose-base sm:prose-lg dark:prose-invert max-w-none text-center font-medium text-foreground leading-relaxed">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkMath]}
-                        rehypePlugins={[rehypeKatex]}
-                      >
-                        {currentCard.front}
-                      </ReactMarkdown>
-                    </div>
+                    <MarkdownContent
+                      content={currentCard.front}
+                      enableCodeHighlight={false}
+                      className="prose-base sm:prose-lg text-center font-medium"
+                    />
                   </div>
 
                   <div className="flex items-center justify-center">
@@ -583,14 +578,11 @@ export function FlashcardStudyView({
                   </div>
 
                   <div className="flex-1 flex items-center justify-center py-5 overflow-y-auto">
-                    <div className="prose prose-sm sm:prose-base dark:prose-invert max-w-none text-center text-foreground leading-relaxed">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkMath]}
-                        rehypePlugins={[rehypeKatex]}
-                      >
-                        {currentCard.back}
-                      </ReactMarkdown>
-                    </div>
+                    <MarkdownContent
+                      content={currentCard.back}
+                      enableCodeHighlight={false}
+                      className="prose-sm sm:prose-base text-center"
+                    />
                   </div>
 
                   {/* Grounded Source Citation */}

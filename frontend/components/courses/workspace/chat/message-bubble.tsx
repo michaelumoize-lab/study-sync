@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkMath from "remark-math";
-import rehypeKatex from "rehype-katex";
-import rehypeHighlight from "rehype-highlight";
+import { cleanDocumentTitle } from "@/lib/document-title";
 import { Copy, Check, RotateCcw, AlertTriangle, FileText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import { cn } from "@/lib/utils";
 import type { ChatCitation } from "@/db/schema/chat";
 
@@ -65,48 +63,11 @@ export function MessageBubble({
 
         <div className="flex-1 min-w-0 space-y-3">
           {/* Main Markdown Content */}
-          <div className="prose prose-sm dark:prose-invert max-w-none text-foreground leading-relaxed break-words">
-            <ReactMarkdown
-              remarkPlugins={[remarkMath]}
-              rehypePlugins={[rehypeKatex, rehypeHighlight]}
-              components={{
-                // Transform citations [1], [2] inside text if citations exist
-                p: ({ children }) => <p className="mb-3 last:mb-0 leading-relaxed">{children}</p>,
-                code: ({ className, children, ...props }: any) => {
-                  const isInline = !className;
-                  if (isInline) {
-                    return (
-                      <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground font-medium" {...props}>
-                        {children}
-                      </code>
-                    );
-                  }
-                  return (
-                    <div className="relative my-3 rounded-xl overflow-hidden border border-border/80 bg-zinc-950 dark:bg-zinc-900">
-                      <pre className="p-4 overflow-x-auto text-xs font-mono text-zinc-100">
-                        <code className={className} {...props}>
-                          {children}
-                        </code>
-                      </pre>
-                    </div>
-                  );
-                },
-                table: ({ children }) => (
-                  <div className="my-4 overflow-x-auto rounded-xl border border-border">
-                    <table className="w-full text-xs text-left border-collapse">{children}</table>
-                  </div>
-                ),
-                th: ({ children }) => (
-                  <th className="bg-muted/60 p-2 font-semibold border-b border-border">{children}</th>
-                ),
-                td: ({ children }) => (
-                  <td className="p-2 border-b border-border/50">{children}</td>
-                ),
-              }}
-            >
-              {content}
-            </ReactMarkdown>
-          </div>
+          <MarkdownContent
+            content={content}
+            citations={citations}
+            onCitationClick={onCitationClick}
+          />
 
           {/* Stopped warning badge */}
           {status === "stopped" && (
@@ -125,6 +86,7 @@ export function MessageBubble({
               </div>
               <div className="flex flex-wrap gap-2">
                 {citations.map((c) => {
+                  const displayTitle = cleanDocumentTitle(c.documentTitle);
                   if (c.isDetached) {
                     return (
                       <Badge
@@ -134,7 +96,7 @@ export function MessageBubble({
                         title="This document was removed from the course"
                       >
                         <span className="font-semibold">[{c.index}]</span>
-                        <span className="truncate max-w-[120px]">{c.documentTitle}</span>
+                        <span className="truncate max-w-[120px]">{displayTitle}</span>
                         <span className="text-[10px] italic">(removed)</span>
                       </Badge>
                     );
@@ -150,10 +112,10 @@ export function MessageBubble({
                         "bg-primary/10 text-primary border border-primary/20",
                         "hover:bg-primary/20 hover:border-primary/40 transition-all cursor-pointer shadow-2xs"
                       )}
-                      title={`Open ${c.documentTitle} at page ${c.pageNumber}`}
+                      title={`Open ${displayTitle} at page ${c.pageNumber}`}
                     >
                       <span className="font-bold">[{c.index}]</span>
-                      <span className="truncate max-w-[140px] font-medium">{c.documentTitle}</span>
+                      <span className="truncate max-w-[140px] font-medium">{displayTitle}</span>
                       <span className="text-[10px] opacity-75 font-mono">p.{c.pageNumber}</span>
                     </button>
                   );

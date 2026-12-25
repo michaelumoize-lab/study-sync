@@ -6,6 +6,7 @@ import { documents, courses } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { slugify } from "@/lib/slug";
+import { cleanDocumentTitle } from "@/lib/document-title";
 import { generatePresignedUploadUrl, deleteR2Object } from "@/lib/r2";
 import { entitlementService } from "@/lib/entitlements";
 import type { ActionResult } from "@/types/action-result";
@@ -108,10 +109,9 @@ export async function createDocumentUploadSessionAction(
   }
 
   try {
-    const rawName = input.filename.replace(/\.pdf$/i, "").trim() || "document";
-    const cleanSlug = slugify(rawName);
+    const cleanTitle = cleanDocumentTitle(input.filename);
+    const cleanSlug = slugify(cleanTitle);
     const r2Key = `uploads/${session.user.id}/${input.courseId}/${Date.now()}-${cleanSlug}.pdf`;
-    const cleanTitle = rawName;
 
     // 3. Insert initial document row with UPLOADING status
     const [inserted] = await db

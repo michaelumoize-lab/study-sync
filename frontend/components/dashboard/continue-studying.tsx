@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { formatDistanceToNow } from "date-fns";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { ArrowRight, Compass, Sparkles, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ContinueStudyingData } from "@/data/dashboard";
@@ -14,10 +14,6 @@ export function ContinueStudying({ data }: ContinueStudyingProps) {
   if (!data) {
     return null;
   }
-
-  const formattedTime = formatDistanceToNow(new Date(data.timestamp), {
-    addSuffix: true,
-  });
 
   return (
     <section className="mb-12 sm:mb-14 space-y-4" aria-labelledby="continue-studying-heading">
@@ -58,7 +54,10 @@ export function ContinueStudying({ data }: ContinueStudyingProps) {
               {data.isInitialCourse ? (
                 <span>Ready to start • Upload your lecture notes and slides</span>
               ) : (
-                <span>Continue where you left off • Last active {formattedTime}</span>
+                <span>
+                  Continue where you left off • Last active{" "}
+                  <RelativeTime date={data.timestamp} />
+                </span>
               )}
             </p>
           </div>

@@ -10,6 +10,7 @@ import {
 } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { getCoursesForUser } from "./courses";
+import { cleanDocumentTitle } from "@/lib/document-title";
 import type { CourseWithStats } from "@/types/course";
 
 export type ActivityType = "document" | "chat" | "flashcard" | "quiz" | "course";
@@ -117,7 +118,7 @@ export const getRecentActivityForUser = cache(
         items.push({
           id: `doc-${doc.id}`,
           type: "document",
-          title: doc.title,
+          title: cleanDocumentTitle(doc.title),
           courseId: doc.courseId,
           courseTitle: doc.course.title,
           courseSlug: doc.course.slug,
